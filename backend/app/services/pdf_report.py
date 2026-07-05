@@ -1,0 +1,155 @@
+"""Generate a one-page forensic-style PDF report summarizing an analysis
+result: thumbnail, verdict, confidence breakdown table, heatmap, timestamp.
+"""
+from __future__ import annotations
+
+import base64
+import io
+from datetime import datetime, timezone
+
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import letter
+from reportlab.lib.units import inch
+from reportlab.platypus import (
+    Image as RLImage,
+    Paragraph,
+    SimpleDocTemplate,
+    Spacer,
+    Table,
+    TableStyle,
+)
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+
+NAVY = colors.HexColor("#0b1220")
+CYAN = colors.HexColor("#22d3ee")
+GRAY = colors.HexColor("#94a3b8")
+
+
+def _b64_to_rlimage(b64_str: str, width: float, height: float) -> RLImage:
+    data = base64.b64decode(b64_str)
+    buf = io.BytesIO(data)
+    return RLImage(buf, width=width, height=height)
+
+
+def build_pdf_report(
+    filename: str,
+    verdict: str,
+    confidence_percent: float,
+    breakdown: list,
+    thumbnail_base64: str,
+    heatmap_base64: str,
+) -> bytes:
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(
+        buf,
+        pagesize=letter,
+        topMargin=0.6 * inch,
+        bottomMargin=0.6 * inch,
+        leftMargin=0.6 * inch,
+        rightMargin=0.6 * inch,
+        title="PixelTruth Forensic Report",
+    )
+
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle(
+        "PTTitle", parent=styles["Title"], textColor=NAVY, fontSize=22, spaceAfter=4
+    )
+    subtitle_style = ParagraphStyle(
+        "PTSubtitle", parent=styles["Normal"], textColor=GRAY, fontSize=10, spaceAfter=14
+    )
+    verdict_style = ParagraphStyle(
+        "PTVerdict", parent=styles["Heading2"], textColor=colors.HexColor("#0e7490"), spaceAfter=10
+    )
+    body_style = ParagraphStyle("PTBody", parent=styles["Normal"], fontSize=10)
+
+    elements = []
+    elements.append(Paragraph("PixelTruth Forensic Report", title_style))
+    elements.append(
+        Paragraph(
+            f"File: {filename} &nbsp;|&nbsp; Generated: "
+            f"{datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}",
+            subtitle_style,
+        )
+    )
+
+    elements.append(Paragraph(f"Verdict: {verdict} ({confidence_percent:.1f}% AI-probability)", verdict_style))
+
+    # Thumbnail + heatmap side by side.
+    try:
+        thumb_img = _b64_to_rlimage(thumbnail_base64, 2.4 * inch, 2.4 * inch)
+    except Exception:  # noqa: BLE001
+        thumb_img = Paragraph("Thumbnail unavailable", body_style)
+    try:
+        heat_img = _b64_to_rlimage(heatmap_base64, 2.4 * inch, 2.4 * inch)
+    except Exception:  # noqa: BLE001
+        heat_img = Paragraph("Heatmap unavailable", body_style)
+
+    img_table = Table(
+        [[thumb_img, heat_img]],
+        colWidths=[2.6 * inch, 2.6 * inch],
+    )
+    img_table.setStyle(
+        TableStyle(
+            [
+                ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ]
+        )
+    )
+    elements.append(img_table)
+    elements.append(Spacer(1, 4))
+    caption_table = Table([[Paragraph("Original", body_style), Paragraph("Heatmap Overlay", body_style)]], colWidths=[2.6 * inch, 2.6 * inch])
+    caption_table.setStyle(TableStyle([("ALIGN", (0, 0), (-1, -1), "CENTER")]))
+    elements.append(caption_table)
+    elements.append(Spacer(1, 16))
+
+    elements.append(Paragraph("Signal Breakdown", styles["Heading3"]))
+    table_data = [["Signal", "AI Probability", "Weight", "Verdict"]]
+    for item in breakdown:
+        table_data.append(
+            [
+                item["label"],
+                f"{item['ai_probability'] * 100:.1f}%",
+                f"{item['weight'] * 100:.0f}%",
+                item["verdict"],
+            ]
+        )
+
+    breakdown_table = Table(table_data, colWidths=[2.0 * inch, 1.6 * inch, 1.0 * inch, 1.8 * inch])
+    breakdown_table.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), NAVY),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                ("FONTSIZE", (0, 0), (-1, -1), 9),
+                ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#cbd5e1")),
+                ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f1f5f9")]),
+                ("ALIGN", (1, 0), (-1, -1), "CENTER"),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("TOPPADDING", (0, 0), (-1, -1), 6),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+            ]
+        )
+    )
+    elements.append(breakdown_table)
+    elements.append(Spacer(1, 16))
+
+    for item in breakdown:
+        elements.append(
+            Paragraph(f"<b>{item['label']}:</b> {item['details']}", body_style)
+        )
+        elements.append(Spacer(1, 6))
+
+    elements.append(Spacer(1, 10))
+    elements.append(
+        Paragraph(
+            "Generated by PixelTruth — a multi-signal forensic AI-image detector. "
+            "This report combines a deep-learning classifier, frequency-domain "
+            "(FFT) artifact analysis, and metadata/EXIF inspection. Results are "
+            "probabilistic and intended as investigative aid, not definitive proof.",
+            subtitle_style,
+        )
+    )
+
+    doc.build(elements)
+    return buf.getvalue()

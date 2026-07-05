@@ -1,0 +1,19 @@
+entrypoint = "backend/app/main.py"
+modules = ["python-3.11", "nodejs-20"]
+
+# Replit's webview only exposes one primary port. PixelTruth solves this by
+# building the React frontend into static files and having FastAPI serve
+# them directly alongside the /api/* routes on a single port -- see the
+# "run" command below and backend/app/main.py's static-file mounting.
+run = "bash run.sh"
+
+[nix]
+channel = "stable-24_05"
+
+[deployment]
+run = ["bash", "run.sh"]
+deploymentTarget = "cloudrun"
+
+[[ports]]
+localPort = 8000
+externalPort = 80
