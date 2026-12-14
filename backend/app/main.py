@@ -6,13 +6,17 @@ import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.config import ALLOWED_ORIGINS, HOST, PORT
-from app.routers import analyze
+from app.routers import analyze, video
 from app.services.deep_model import deep_model_service
+from app.services.hf_detector import hf_detector
+from app.services.video_analyzer import face_detector
+from app.services.evaluation import read_evaluation, read_benchmark
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("pixeltruth")
@@ -22,13 +26,15 @@ logger = logging.getLogger("pixeltruth")
 async def lifespan(app: FastAPI):
     logger.info("Starting PixelTruth backend -- loading deep model once...")
     deep_model_service.load()
+    face_detector.load()
     yield
+    face_detector.close()
     logger.info("Shutting down PixelTruth backend.")
 
 
 app = FastAPI(
     title="PixelTruth API",
-    description="Forensic-style AI-image detection API: deep model + FFT + EXIF signals, Grad-CAM heatmap, PDF reports.",
+    description="Pretrained image/video detection, supporting FFT and EXIF analysis, input-gradient saliency and PDF reports.",
     version="1.0.0",
     lifespan=lifespan,
 )
@@ -42,6 +48,7 @@ app.add_middleware(
 )
 
 app.include_router(analyze.router, prefix="/api")
+app.include_router(video.router, prefix="/api")
 
 
 @app.get("/api")
@@ -52,8 +59,22 @@ async def api_root():
 @app.get("/api/health")
 async def health():
     return {
-        "status": "ok",
+        "status": "ok" if hf_detector.active else "degraded",
         "deep_model_active": deep_model_service.is_model_active,
+        "hf_detector": hf_detector.info(),
+    }
+
+
+@app.get("/api/model-info")
+async def model_info():
+    from app.services.scoring import WEIGHTS
+    return {
+        "detector": {**hf_detector.info(), "trained_by_us": False},
+        "hf_detector": hf_detector.info(),
+        "supporting_signals": {"frequency": "Our FFT analysis code", "metadata": "Our EXIF analysis code"},
+        "image_weights": WEIGHTS,
+        "benchmark": await run_in_threadpool(read_benchmark),
+        "comparison": await run_in_threadpool(read_evaluation),
     }
 
 

@@ -8,5 +8,10 @@ exifread==3.0.0
 scipy==1.13.1
 reportlab==4.2.2
 transformers==4.44.2
-torch==2.4.1
+# Explicit CPU wheels on Linux/Windows avoid installing CUDA runtimes.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.4.1+cpu; sys_platform != 'darwin'
+torch==2.4.1; sys_platform == 'darwin'
 pydantic==2.9.2
+# Optional MediaPipe face detection: see requirements-mediapipe.txt.
+# Haar fallback needs only the existing opencv-python-headless dependency.

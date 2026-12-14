@@ -10,7 +10,7 @@ const navLinkClass = ({ isActive }) =>
 export default function Header() {
   return (
     <header className="sticky top-0 z-20 border-b border-forensic-border/80 bg-forensic-bg/85 backdrop-blur-md">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <div className="flex items-center gap-2.5">
           <div className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-forensic-cyan/40 bg-forensic-panel shadow-glow">
             <span className="h-3 w-3 rounded-full bg-forensic-cyan animate-pulseGlow" />
@@ -32,6 +32,8 @@ export default function Header() {
           <NavLink to="/about" className={navLinkClass}>
             About
           </NavLink>
+          <NavLink to="/video" className={navLinkClass}>Video</NavLink>
+          <NavLink to="/model-info" className={navLinkClass}>Model Info</NavLink>
         </nav>
       </div>
     </header>

@@ -1,22 +1,21 @@
-"""Combine the three independent signals (deep model, frequency, metadata)
+"""Combine the model prediction with supporting frequency/metadata heuristics
 into one weighted final verdict."""
 from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import List
 
-# Weights sum to 1.0. The deep model is weighted highest since it's the
-# most information-dense signal; frequency and metadata are corroborating
-# signals.
-WEIGHTS = {
-    "deep_model": 0.55,
-    "frequency": 0.25,
-    "metadata": 0.20,
-}
+import math
+from app.config import IMAGE_MODEL_WEIGHT, IMAGE_FFT_WEIGHT, IMAGE_METADATA_WEIGHT
+
+_raw_weights = [IMAGE_MODEL_WEIGHT, IMAGE_FFT_WEIGHT, IMAGE_METADATA_WEIGHT]
+if not all(math.isfinite(w) and w >= 0 for w in _raw_weights) or IMAGE_MODEL_WEIGHT <= 0:
+    raise ValueError("Image weights must be finite/nonnegative and model weight positive.")
+WEIGHTS = dict(zip(("deep_model", "frequency", "metadata"), [w / sum(_raw_weights) for w in _raw_weights]))
 
 VERDICT_AI = "Likely AI-Generated"
 VERDICT_REAL = "Likely Authentic"
-VERDICT_UNCERTAIN = "Uncertain — Needs Review"
+VERDICT_UNCERTAIN = "Uncertain â€” Needs Review"
 
 
 @dataclass
@@ -38,11 +37,7 @@ class FinalVerdict:
 
 
 def _verdict_for(prob: float) -> str:
-    if prob >= 0.65:
-        return VERDICT_AI
-    if prob <= 0.35:
-        return VERDICT_REAL
-    return VERDICT_UNCERTAIN
+    return "Uncertain"
 
 
 def combine_signals(
@@ -63,7 +58,7 @@ def combine_signals(
     breakdown = [
         SignalBreakdown(
             name="deep_model",
-            label="Deep Learning Model",
+            label="Pretrained Hugging Face detector",
             ai_probability=deep_ai_prob,
             weight=WEIGHTS["deep_model"],
             verdict=_verdict_for(deep_ai_prob),

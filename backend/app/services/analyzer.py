@@ -6,7 +6,7 @@ import base64
 import io
 from datetime import datetime, timezone
 
-from PIL import Image
+from PIL import Image, ImageOps
 
 from app.services.deep_model import deep_model_service
 from app.services.frequency import analyze_frequency
@@ -26,12 +26,15 @@ def _make_thumbnail_base64(image: Image.Image, size: int = 320) -> str:
 def analyze_image_bytes(filename: str, image_bytes: bytes) -> dict:
     image = Image.open(io.BytesIO(image_bytes))
     image.load()
-    rgb_image = image.convert("RGB")
+    rgb_image = ImageOps.exif_transpose(image).convert("RGB")
 
     deep_result = deep_model_service.analyze(image_bytes)
     freq_result = analyze_frequency(rgb_image)
     meta_result = analyze_metadata(image_bytes)
-    heatmap_result = generate_heatmap(rgb_image)
+    # Bound returned saliency images and gradient resize cost on large uploads.
+    saliency_image = rgb_image.copy()
+    saliency_image.thumbnail((640, 640))
+    heatmap_result = generate_heatmap(saliency_image)
 
     final_verdict = combine_signals(
         deep_ai_prob=deep_result.ai_probability,

@@ -1,0 +1,30 @@
+[
+  {
+    "model_id": "prithivMLmods/Deep-Fake-Detector-v2-Model",
+    "license": "Apache-2.0",
+    "enabled": true,
+    "weight": 1,
+    "scope": "face"
+  },
+  {
+    "model_id": "Ateeqq/ai-vs-human-image-detector",
+    "license": "Apache-2.0",
+    "enabled": false,
+    "weight": 1,
+    "scope": "full_frame"
+  },
+  {
+    "model_id": "Organika/sdxl-detector",
+    "license": "CC-BY-NC-3.0",
+    "enabled": false,
+    "weight": 1,
+    "scope": "full_frame"
+  },
+  {
+    "model_id": "dima806/ai_vs_real_image_detection",
+    "license": "Apache-2.0",
+    "enabled": false,
+    "weight": 1,
+    "scope": "full_frame"
+  }
+]

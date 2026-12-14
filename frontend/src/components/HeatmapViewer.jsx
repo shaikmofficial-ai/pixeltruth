@@ -4,11 +4,15 @@ export default function HeatmapViewer({ originalSrc, overlaySrc }) {
   const [mode, setMode] = useState("slider"); // "original" | "heatmap" | "slider"
   const [sliderValue, setSliderValue] = useState(50);
 
+  if (!overlaySrc || overlaySrc.endsWith("base64,")) {
+    return <div className="glass-panel rounded-2xl p-5"><h3 className="font-semibold">Model gradient saliency</h3><p className="mt-3 text-sm text-forensic-muted">Saliency unavailable. No substitute heatmap was generated.</p></div>;
+  }
+
   return (
     <div className="glass-panel rounded-2xl p-5">
       <div className="mb-4 flex items-center justify-between">
         <h3 className="text-sm font-semibold uppercase tracking-wider text-forensic-cyan">
-          Explainability Heatmap
+          Model gradient saliency
         </h3>
         <div className="flex gap-1 rounded-lg border border-forensic-border bg-forensic-panel2 p-1">
           {[
@@ -67,9 +71,9 @@ export default function HeatmapViewer({ originalSrc, overlaySrc }) {
       )}
 
       <p className="mt-3 text-xs leading-relaxed text-forensic-muted">
-        Warmer regions (red/yellow) indicate areas of the image that most
-        influenced the AI-detection signals — unusual texture smoothness,
-        edge irregularities, or repeating patterns.
+        Warmer regions show greater input-gradient sensitivity of the pretrained
+        detector's AI score. This is not Grad-CAM and does not establish where
+        manipulation occurred.
       </p>
     </div>
   );

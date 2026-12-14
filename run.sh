@@ -17,9 +17,7 @@ python3 -m pip install --quiet --upgrade pip
 python3 -m pip install --quiet -r "$BACKEND_DIR/requirements.txt"
 
 echo "==> Installing frontend dependencies..."
-if [ ! -d "$FRONTEND_DIR/node_modules" ]; then
-  (cd "$FRONTEND_DIR" && npm install)
-fi
+(cd "$FRONTEND_DIR" && npm ci)
 
 echo "==> Building frontend..."
 (cd "$FRONTEND_DIR" && npm run build)

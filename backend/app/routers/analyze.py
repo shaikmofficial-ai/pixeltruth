@@ -5,6 +5,8 @@ import logging
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
 from fastapi.responses import Response
+from fastapi.concurrency import run_in_threadpool
+from app.services.hf_detector import hf_detector
 
 from app.config import MAX_BATCH_FILES, MAX_FILE_SIZE_BYTES
 from app.schemas import BatchAnalyzeResponse, ReportRequest
@@ -37,9 +39,13 @@ async def _read_and_validate(file: UploadFile) -> bytes:
 
 @router.post("/analyze")
 async def analyze(file: UploadFile = File(...)):
+    if not hf_detector.active:
+        raise HTTPException(503, "Detector unavailable: " + str(hf_detector.error))
     data = await _read_and_validate(file)
     try:
-        result = analyze_image_bytes(file.filename or "upload.jpg", data)
+        result = await run_in_threadpool(analyze_image_bytes, file.filename or "upload.jpg", data)
+    except RuntimeError as exc:
+        raise HTTPException(503, str(exc)) from exc
     except Exception as exc:  # noqa: BLE001
         logger.exception("Analysis failed for %s", file.filename)
         raise HTTPException(status_code=500, detail=f"Analysis failed: {exc}") from exc
@@ -48,6 +54,8 @@ async def analyze(file: UploadFile = File(...)):
 
 @router.post("/analyze/batch", response_model=BatchAnalyzeResponse)
 async def analyze_batch(files: list[UploadFile] = File(...)):
+    if not hf_detector.active:
+        raise HTTPException(503, "Detector unavailable: " + str(hf_detector.error))
     if len(files) > MAX_BATCH_FILES:
         raise HTTPException(
             status_code=400,
@@ -59,7 +67,7 @@ async def analyze_batch(files: list[UploadFile] = File(...)):
     for file in files:
         try:
             data = await _read_and_validate(file)
-            result = analyze_image_bytes(file.filename or "upload.jpg", data)
+            result = await run_in_threadpool(analyze_image_bytes, file.filename or "upload.jpg", data)
             results.append(result)
         except HTTPException as exc:
             errors.append({"filename": file.filename, "error": exc.detail})
